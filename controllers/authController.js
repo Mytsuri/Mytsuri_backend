@@ -3,12 +3,14 @@ const { OAuth2Client } = require("google-auth-library");
 const { User } = require("../models");
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI || "http://localhost:3000/api/auth/google/callback";
 const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
 const JWT_ACCESS_TTL = process.env.JWT_ACCESS_TTL || "15m";
 const JWT_REFRESH_TTL = process.env.JWT_REFRESH_TTL || "30d";
 
-const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
+const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI);
 
 const accessCookieOptions = {
 	httpOnly: true,
@@ -40,27 +42,47 @@ const clearAuthCookies = (res) => {
 	res.clearCookie("refresh_token", refreshCookieOptions);
 };
 
-// Google OAuth 로그인
-exports.googleAuth = async (req, res) => {
+// Google OAuth 화면으로 리다이렉트
+exports.googleRedirect = (req, res) => {
+	if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+		return res.status(500).json({ message: "Google OAuth 환경변수가 설정되지 않았습니다" });
+	}
+
+	const authUrl = googleClient.generateAuthUrl({
+		access_type: "offline",
+		scope: ["openid", "email", "profile"],
+		prompt: "select_account",
+		redirect_uri: GOOGLE_REDIRECT_URI
+	});
+
+	res.redirect(authUrl);
+};
+
+// Google OAuth 콜백 처리
+exports.googleCallback = async (req, res) => {
+	const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
+
 	try {
-		const { idToken } = req.body;
-		if (!idToken) {
-			return res.status(400).json({ message: "idToken is required" });
+		const { code, error } = req.query;
+
+		if (error) {
+			return res.redirect(`${FRONTEND_URL}/login?error=google_auth_failed`);
 		}
-		if (!GOOGLE_CLIENT_ID) {
-			return res.status(500).json({ message: "GOOGLE_CLIENT_ID is not set" });
+		if (!code) {
+			return res.redirect(`${FRONTEND_URL}/login?error=no_code`);
 		}
 		if (!JWT_ACCESS_SECRET || !JWT_REFRESH_SECRET) {
-			return res.status(500).json({ message: "JWT secrets are not set" });
+			return res.redirect(`${FRONTEND_URL}/login?error=server_config`);
 		}
 
+		const { tokens } = await googleClient.getToken({ code, redirect_uri: GOOGLE_REDIRECT_URI });
 		const ticket = await googleClient.verifyIdToken({
-			idToken,
+			idToken: tokens.id_token,
 			audience: GOOGLE_CLIENT_ID
 		});
 		const payload = ticket.getPayload();
 		if (!payload) {
-			return res.status(401).json({ message: "Google 인증 실패" });
+			return res.redirect(`${FRONTEND_URL}/login?error=invalid_token`);
 		}
 
 		const googleId = payload.sub;
@@ -71,7 +93,6 @@ exports.googleAuth = async (req, res) => {
 		let isNewUser = false;
 
 		if (user) {
-			// 기존 사용자는 name을 덮어쓰지 않음 (사용자가 설정한 값 유지)
 			user.email = email;
 			user = await user.save();
 		} else {
@@ -80,8 +101,8 @@ exports.googleAuth = async (req, res) => {
 				google_id: googleId,
 				email,
 				name,
-				profile_img: '/uploads/profiles/default.svg',
-				preference_tags: []
+				nickname: name,
+				profile_img: "/uploads/profiles/default.svg"
 			});
 		}
 
@@ -89,16 +110,12 @@ exports.googleAuth = async (req, res) => {
 		const refreshToken = createRefreshToken(user._id);
 		setAuthCookies(res, accessToken, refreshToken);
 
-		res.status(200).json({
-			isNewUser,
-			userId: user._id,
-			nickname: user.name,
-			email: user.email,
-			profileImg: user.profile_img,
-			accessToken
-		});
+		const redirectPath = isNewUser ? "/onboarding" : "/";
+		res.redirect(`${FRONTEND_URL}${redirectPath}`);
 	} catch (error) {
-		res.status(401).json({ message: "Google 인증 실패" });
+		console.error("[Google OAuth 콜백 오류]", error.message);
+		const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
+		res.redirect(`${FRONTEND_URL}/login?error=google_auth_failed`);
 	}
 };
 

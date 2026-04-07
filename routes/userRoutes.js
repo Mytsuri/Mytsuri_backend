@@ -9,6 +9,8 @@ router.get("/me", authenticateToken, userController.getMe);
 router.put("/me", authenticateToken, upload.single('profileImage'), userController.updateProfile);
 router.put("/me/preferences", authenticateToken, userController.updatePreferences);
 router.get("/me/reviews", authenticateToken, userController.getMyReviews);
+router.put("/me/reviews/:reviewId", authenticateToken, userController.updateMyReview);
+router.delete("/me/reviews/:reviewId", authenticateToken, userController.deleteMyReview);
 router.post("/me/survey", authenticateToken, userController.saveSurvey);
 
 module.exports = router;
