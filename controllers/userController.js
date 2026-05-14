@@ -146,5 +146,62 @@ exports.saveSurvey = async (req, res) => {
 	}
 };
 
+// ? ?? ??
+exports.updateMyReview = async (req, res) => {
+	try {
+		const { reviewId } = req.params;
+		const { rating, content, tags, images } = req.body;
+
+		const review = await Review.findById(reviewId);
+		if (!review) {
+			return res.status(404).json({ message: "??? ?? ? ????" });
+		}
+
+		if (review.user_id.toString() !== req.user.id) {
+			return res.status(403).json({ message: "?? ??? ??? ? ????" });
+		}
+
+		if (rating !== undefined) {
+			if (rating < 1 || rating > 5) {
+				return res.status(400).json({ message: "??? 1~5 ???? ???" });
+			}
+			review.rating = parseInt(rating);
+		}
+		if (content !== undefined) review.content = content.trim();
+		if (tags !== undefined) review.tags = Array.isArray(tags) ? tags : [];
+		if (images !== undefined) review.images = Array.isArray(images) ? images : [];
+
+		await review.save();
+
+		res.status(200).json({ message: "?? ?? ??", reviewId: review._id });
+	} catch (error) {
+		console.error("Update review error:", error);
+		res.status(500).json({ message: "?? ?? ??" });
+	}
+};
+
+// ? ?? ??
+exports.deleteMyReview = async (req, res) => {
+	try {
+		const { reviewId } = req.params;
+
+		const review = await Review.findById(reviewId);
+		if (!review) {
+			return res.status(404).json({ message: "??? ?? ? ????" });
+		}
+
+		if (review.user_id.toString() !== req.user.id) {
+			return res.status(403).json({ message: "?? ??? ??? ? ????" });
+		}
+
+		await review.deleteOne();
+
+		res.status(200).json({ message: "?? ?? ??", reviewId });
+	} catch (error) {
+		console.error("Delete review error:", error);
+		res.status(500).json({ message: "?? ?? ??" });
+	}
+};
+
 module.exports = exports;
 
