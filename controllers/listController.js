@@ -247,13 +247,18 @@ exports.deleteList = async (req, res) => {
 			return res.status(403).json({ error: "공개 리스트는 삭제할 수 없습니다" });
 		}
 		
-		// 모든 리스트 조회이므로 user_id 체크 없이 삭제
-		const list = await List.findByIdAndDelete(listId);
-		
+		// 소유자만 삭제 가능
+		const list = await List.findById(listId);
 		if (!list) {
 			console.error('리스트를 찾을 수 없음:', listId);
 			return res.status(404).json({ error: "리스트를 찾을 수 없습니다" });
 		}
+
+		if (list.user_id.toString() !== userId) {
+			return res.status(403).json({ error: "리스트 소유자만 삭제할 수 있습니다" });
+		}
+
+		await List.findByIdAndDelete(listId);
 
 		// 리스트의 모든 축제의 bookmark_count 감소 (음수 방지)
 		if (list.festivals && list.festivals.length > 0) {
