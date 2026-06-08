@@ -1,4 +1,25 @@
 const { Festival } = require("../models");
+const {
+	getTopReviewFestivals,
+	getUpcomingSummerFestivals,
+	getTrendingByTaste,
+} = require("../services/homeSectionsService");
+
+const formatDateRange = (startDate, endDate) => {
+	if (!startDate) return "";
+	const start = new Date(startDate);
+	const end = new Date(endDate || startDate);
+	const startMonth = start.getMonth() + 1;
+	const startDay = start.getDate();
+	const endMonth = end.getMonth() + 1;
+	const endDay = end.getDate();
+	const year = start.getFullYear();
+
+	if (startMonth === endMonth) {
+		return `${year}년 ${startMonth}월 ${startDay}일~${endDay}일`;
+	}
+	return `${year}년 ${startMonth}월 ${startDay}일~${endMonth}월 ${endDay}일`;
+};
 
 // 추천 축제
 exports.getRecommended = async (req, res) => {
@@ -23,9 +44,56 @@ exports.getMapFestivals = async (req, res) => {
 	]);
 };
 
-// 축제 리스트 조회 (시즌, 도시 필터)
+// 축제 리스트 조회 (시즌, 도시, 홈 섹션 필터)
 exports.getFestivals = async (req, res) => {
 	const { season, city, section } = req.query;
+
+	if (section === "reviews") {
+		try {
+			const festivals = await getTopReviewFestivals(50);
+			return res.status(200).json(
+				festivals.map((f) => ({
+					...f,
+					date: formatDateRange(f.start_date || f.startDate, f.end_date || f.endDate),
+				}))
+			);
+		} catch (error) {
+			console.error("Festival section(reviews) error:", error);
+			return res.status(500).json({ error: "축제 데이터 조회 실패" });
+		}
+	}
+
+	if (section === "summer" || section === "upcoming" || section === "spring") {
+		try {
+			const festivals = await getUpcomingSummerFestivals(50);
+			return res.status(200).json(
+				festivals.map((f) => ({
+					...f,
+					date: formatDateRange(f.start_date || f.startDate, f.end_date || f.endDate),
+				}))
+			);
+		} catch (error) {
+			console.error("Festival section(summer) error:", error);
+			return res.status(500).json({ error: "축제 데이터 조회 실패" });
+		}
+	}
+
+	if (section === "trending") {
+		try {
+			const userId = req.user?.sub || req.user?.id || null;
+			const { festivals } = await getTrendingByTaste(userId, 50);
+			return res.status(200).json(
+				festivals.map((f) => ({
+					...f,
+					date: formatDateRange(f.start_date || f.startDate, f.end_date || f.endDate),
+				}))
+			);
+		} catch (error) {
+			console.error("Festival section(trending) error:", error);
+			return res.status(500).json({ error: "축제 데이터 조회 실패" });
+		}
+	}
+
 	const filter = {};
 
 	const seasonMap = {

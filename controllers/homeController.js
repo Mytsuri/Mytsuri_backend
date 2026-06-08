@@ -1,4 +1,5 @@
 const { BannerSlide, Category, City, Festival } = require("../models");
+const { getHomeSections } = require("../services/homeSectionsService");
 
 // 배너 조회
 exports.getBanners = async (req, res) => {
@@ -63,6 +64,17 @@ exports.getFestivals = async (req, res) => {
 	} catch (error) {
 		console.error("Error fetching festivals:", error);
 		res.status(500).json({ message: "축제 데이터를 불러오는데 실패했습니다." });
+	}
+};
+
+exports.getSections = async (req, res) => {
+	try {
+		const userId = req.user?.sub || req.user?.id || null;
+		const sections = await getHomeSections(userId);
+		res.status(200).json(sections);
+	} catch (error) {
+		console.error("Error fetching home sections:", error);
+		res.status(500).json({ message: "홈 섹션 데이터를 불러오는데 실패했습니다." });
 	}
 };
 

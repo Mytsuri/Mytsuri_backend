@@ -1,13 +1,24 @@
-const { User, Review } = require("../models");
+ï»¿const { User, Review } = require("../models");
 const path = require("path");
 const fs = require("fs");
 
-// ?¬ìš©???•ë³´ ì¡°íšŒ
+
+const isOnboardingCompleted = (user) => {
+	if (!user) return false;
+	if (user.onboarding_completed) return true;
+	const hasSurvey = Array.isArray(user.survey) && user.survey.length > 0;
+	const hasProfile = Boolean(user.name && user.gender && user.age);
+	return hasSurvey && hasProfile;
+};
+
+// ?ï¿½????ï¿½? ??
 exports.getMe = async (req, res) => {
 	try {
-		const user = await User.findById(req.user.id).select('_id profile_img email name gender age survey').lean();
+		const user = await User.findById(req.user.id)
+			.select('_id profile_img email name gender age survey onboarding_completed')
+			.lean();
 		if (!user) {
-			return res.status(404).json({ message: "?¬ìš©?ë? ì°¾ì„ ???†ìŠµ?ˆë‹¤" });
+			return res.status(404).json({ message: "?ï¿½??ï¿½ï¿½? ?? ???ï¿½??ï¿½?" });
 		}
 		
 		res.status(200).json({
@@ -18,14 +29,15 @@ exports.getMe = async (req, res) => {
 			name: user.name,
 			gender: user.gender,
 			age: user.age,
-			survey: user.survey || []
+			survey: user.survey || [],
+			onboardingCompleted: isOnboardingCompleted(user),
 		});
 	} catch (error) {
-		res.status(500).json({ message: "?¬ìš©???•ë³´ ì¡°íšŒ ?¤íŒ¨" });
+		res.status(500).json({ message: "?ï¿½????ï¿½? ?? ?ï¿½?" });
 	}
 };
 
-// ?¬ìš©???„ë¡œ???˜ì •
+// ?ï¿½????ï¿½????ï¿½?
 exports.updateProfile = async (req, res) => {
 	try {
 		const { name, gender, age } = req.body;
@@ -36,9 +48,9 @@ exports.updateProfile = async (req, res) => {
 		if (gender !== undefined) updateData.gender = gender;
 		if (age !== undefined) updateData.age = age;
 		
-		// ?Œì¼ ?…ë¡œ?œê? ?ˆìœ¼ë©?ê²½ë¡œ ?€??
+		// ?ï¿½? ?ï¿½??ï¿½ï¿½? ?ï¿½?ï¿½??? ?ï¿½??
 		if (req.file) {
-			// ê¸°ì¡´ ?„ë¡œ???´ë?ì§€ ?? œ (ê¸°ë³¸ ?´ë?ì§€ê°€ ?„ë‹Œ ê²½ìš°)
+			// ?? ?ï¿½????ï¿½ï¿½?? ??ï¿½ï¿½ (?? ?ï¿½ï¿½??? ?ï¿½? ??)
 			const oldUser = await User.findById(req.user.id).select('profile_img');
 			if (oldUser && oldUser.profile_img && !oldUser.profile_img.includes('default.svg')) {
 				const oldPath = path.join(__dirname, '..', oldUser.profile_img);
@@ -57,11 +69,11 @@ exports.updateProfile = async (req, res) => {
 		).select('profile_img name gender age');
 		
 		if (!user) {
-			return res.status(404).json({ message: "?¬ìš©?ë? ì°¾ì„ ???†ìŠµ?ˆë‹¤" });
+			return res.status(404).json({ message: "?ï¿½??ï¿½ï¿½? ?? ???ï¿½??ï¿½?" });
 		}
 		
 		res.status(200).json({ 
-			message: "?„ë¡œ???˜ì • ?„ë£Œ",
+			message: "?ï¿½????ï¿½? ?ï¿½?",
 			user: {
 				
 				profileImg: user.profile_img || '/uploads/profiles/default.svg',
@@ -72,21 +84,21 @@ exports.updateProfile = async (req, res) => {
 		});
 	} catch (error) {
 		console.error('Profile update error:', error);
-		res.status(500).json({ message: "?„ë¡œ???˜ì • ?¤íŒ¨" });
+		res.status(500).json({ message: "?ï¿½????ï¿½? ?ï¿½?" });
 	}
 };
 
-// ?¬ìš©??? í˜¸???…ë°?´íŠ¸
+// ?ï¿½????ï¿½????ï¿½??ï¿½?
 exports.updatePreferences = async (req, res) => {
 	try {
 		const { preferences } = req.body;
-		res.status(200).json({ message: "ì·¨í–¥ ?œê·¸ ?…ë°?´íŠ¸ ?±ê³µ", preferences });
+		res.status(200).json({ message: "?? ?ï¿½? ?ï¿½??ï¿½? ?ï¿½?", preferences });
 	} catch (error) {
-		res.status(500).json({ message: "?œë²„ ?¤ë¥˜" });
+		res.status(500).json({ message: "?ï¿½? ?ï¿½?" });
 	}
 };
 
-// ?¬ìš©???‘ì„± ë¦¬ë·° ì¡°íšŒ
+// ?ï¿½????ï¿½? ?? ??
 exports.getMyReviews = async (req, res) => {
 	try {
 		const userId = req.user?.id;
@@ -101,7 +113,7 @@ exports.getMyReviews = async (req, res) => {
 
 		const formattedReviews = reviews.map((review) => ({
 			id: review._id,
-			festivalName: review.festival_id?.name || 'ì¶•ì œëª??†ìŒ',
+			festivalName: review.festival_id?.name || '??ï¿½??ï¿½?',
 			festivalId: review.festival_id?._id,
 			rating: review.rating,
 			content: review.content,
@@ -113,40 +125,60 @@ exports.getMyReviews = async (req, res) => {
 		res.status(200).json(formattedReviews);
 	} catch (error) {
 		console.error('Get my reviews error:', error);
-		res.status(500).json({ message: "ë¦¬ë·° ì¡°íšŒ ?¤íŒ¨" });
+		res.status(500).json({ message: "?? ?? ?ï¿½?" });
 	}
 };
 
-// ?¬ìš©??? í˜¸???¤ë¬¸ ?€??
+// ?ï¿½????ï¿½????ï¿½? ?ï¿½??
 exports.saveSurvey = async (req, res) => {
 	try {
 		const { survey } = req.body;
 		
 		if (!survey || !Array.isArray(survey)) {
-			return res.status(400).json({ message: "?˜ëª»???¤ë¬¸ ?°ì´?°ìž…?ˆë‹¤" });
+			return res.status(400).json({ message: "?ï¿½????ï¿½? ?ï¿½??ï¿½??ï¿½?" });
 		}
 		
 		const user = await User.findByIdAndUpdate(
 			req.user.id,
-			{ survey },
+			{ survey, onboarding_completed: true },
 			{ new: true, runValidators: true }
-		).select('survey');
+		).select('survey onboarding_completed');
 		
 		if (!user) {
-			return res.status(404).json({ message: "?¬ìš©?ë? ì°¾ì„ ???†ìŠµ?ˆë‹¤" });
+			return res.status(404).json({ message: "?ï¿½??ï¿½ï¿½? ?? ???ï¿½??ï¿½?" });
 		}
 		
 		res.status(200).json({ 
-			message: "? í˜¸???¤ë¬¸ ?€???„ë£Œ",
-			survey: user.survey
+			message: "?ï¿½????ï¿½? ?ï¿½???ï¿½?",
+			survey: user.survey,
+			onboardingCompleted: true,
 		});
 	} catch (error) {
 		console.error('Survey save error:', error);
-		res.status(500).json({ message: "?¤ë¬¸ ?€???¤íŒ¨" });
+		res.status(500).json({ message: "?ï¿½? ?ï¿½???ï¿½?" });
 	}
 };
 
 // ? ?? ??
+exports.completeOnboarding = async (req, res) => {
+	try {
+		const user = await User.findByIdAndUpdate(
+			req.user.id,
+			{ onboarding_completed: true },
+			{ new: true, runValidators: true }
+		).select('onboarding_completed');
+
+		if (!user) {
+			return res.status(404).json({ message: "???? ?? ? ????" });
+		}
+
+		res.status(200).json({ onboardingCompleted: true });
+	} catch (error) {
+		console.error('Complete onboarding error:', error);
+		res.status(500).json({ message: "??? ?? ?? ??" });
+	}
+};
+
 exports.updateMyReview = async (req, res) => {
 	try {
 		const { reviewId } = req.params;

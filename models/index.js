@@ -9,7 +9,8 @@ const userSchema = new mongoose.Schema(
 		name: { type: String },
 		gender: { type: String },
 		age: { type: String },
-		survey: { type: [{ question: String, answer: String }], default: [] }
+		survey: { type: [{ question: String, answer: String }], default: [] },
+		onboarding_completed: { type: Boolean, default: false }
 	},
 	{ timestamps: { createdAt: "created_at", updatedAt: "updated_at" } }
 );

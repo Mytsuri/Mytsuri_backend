@@ -12,5 +12,6 @@ router.get("/me/reviews", authenticateToken, userController.getMyReviews);
 router.put("/me/reviews/:reviewId", authenticateToken, userController.updateMyReview);
 router.delete("/me/reviews/:reviewId", authenticateToken, userController.deleteMyReview);
 router.post("/me/survey", authenticateToken, userController.saveSurvey);
+router.post("/me/onboarding-complete", authenticateToken, userController.completeOnboarding);
 
 module.exports = router;
